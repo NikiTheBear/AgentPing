@@ -26,19 +26,40 @@ public static class AgentPingHudWin32 {
 }
 "@
 
+# Match Windows Light / Dark theme automatically
+$isLight = $false
+try {
+  $reg = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'AppsUseLightTheme' -ErrorAction Stop
+  $isLight = ($reg.AppsUseLightTheme -eq 1)
+} catch {}
+
 $title = if ($p.title) { [string]$p.title } else { "任务已完成" }
 $message = if ($p.message) { [string]$p.message } else { "" }
 $meta = if ($p.meta) { [string]$p.meta } else { "" }
 $badge = if ($p.badge) { [string]$p.badge } else { "" }
-$accent = if ($p.accent) { [string]$p.accent } else { "#10b981" }
+$accent = if ($p.accent) { [string]$p.accent } else { "#2EA07B" }
 $position = if ($p.position) { [string]$p.position } else { "top-right" }
 $durationSec = [Math]::Max(2.0, [double]($p.durationSeconds))
-$targetOpacity = [Math]::Max(0.5, [Math]::Min(1.0, [double]($p.opacity)))
+$targetOpacity = [Math]::Max(0.7, [Math]::Min(1.0, [double]($p.opacity)))
 
 $accentColor = [System.Windows.Media.ColorConverter]::ConvertFromString($accent)
 $accentBrush = New-Object System.Windows.Media.SolidColorBrush($accentColor)
-$badgeBgBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(56, $accentColor.R, $accentColor.G, $accentColor.B))
-$borderBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(120, $accentColor.R, $accentColor.G, $accentColor.B))
+$pillBgBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(28, $accentColor.R, $accentColor.G, $accentColor.B))
+$progBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(145, $accentColor.R, $accentColor.G, $accentColor.B))
+
+if ($isLight) {
+  $cardBg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(245, 255, 255, 255))
+  $cardBorder = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(26, 24, 24, 27))
+  $titleBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(24, 24, 27))
+  $msgBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(82, 82, 91))
+  $metaBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(113, 113, 122))
+} else {
+  $cardBg = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(242, 22, 24, 29))
+  $cardBorder = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(30, 255, 255, 255))
+  $titleBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(242, 242, 245))
+  $msgBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(176, 180, 190))
+  $metaBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromRgb(124, 129, 141))
+}
 
 $scaleX = 1.0; $scaleY = 1.0
 try {
@@ -47,9 +68,9 @@ try {
   $g.Dispose()
 } catch {}
 
-$width = 372
-$height = if ($message.Length -gt 44) { 114 } else { 96 }
-$margin = 18
+$width = 356
+$height = if ($message.Length -gt 40) { 108 } else { 90 }
+$margin = 16
 $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $waL = $wa.Left / $scaleX; $waT = $wa.Top / $scaleY
 $waR = $wa.Right / $scaleX; $waB = $wa.Bottom / $scaleY
@@ -66,56 +87,54 @@ $win.Opacity = 0.0; $win.Cursor = [System.Windows.Input.Cursors]::Hand
 
 $root = New-Object System.Windows.Controls.Border
 $root.CornerRadius = New-Object System.Windows.CornerRadius(14)
-$root.Background = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(240, 20, 24, 34))
-$root.BorderBrush = $borderBrush; $root.BorderThickness = New-Object System.Windows.Thickness(1)
+$root.Background = $cardBg
+$root.BorderBrush = $cardBorder; $root.BorderThickness = New-Object System.Windows.Thickness(1)
 $root.ClipToBounds = $true
 
-$grid = New-Object System.Windows.Controls.Grid
-$c0 = New-Object System.Windows.Controls.ColumnDefinition; $c0.Width = New-Object System.Windows.GridLength(5)
-$c1 = New-Object System.Windows.Controls.ColumnDefinition; $c1.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
-[void]$grid.ColumnDefinitions.Add($c0); [void]$grid.ColumnDefinitions.Add($c1)
-
-$bar = New-Object System.Windows.Controls.Border; $bar.Background = $accentBrush
-[System.Windows.Controls.Grid]::SetColumn($bar, 0); [void]$grid.Children.Add($bar)
-
 $dock = New-Object System.Windows.Controls.DockPanel
-[System.Windows.Controls.Grid]::SetColumn($dock, 1)
 
 $prog = New-Object System.Windows.Controls.Border
-$prog.Height = 3; $prog.HorizontalAlignment = 'Left'; $prog.Width = $width - 5; $prog.Background = $accentBrush
+$prog.Height = 2; $prog.HorizontalAlignment = 'Left'; $prog.Width = $width; $prog.Background = $progBrush
 [System.Windows.Controls.DockPanel]::SetDock($prog, 'Bottom'); [void]$dock.Children.Add($prog)
 
 $stack = New-Object System.Windows.Controls.StackPanel
-$stack.Margin = New-Object System.Windows.Thickness(14, 11, 14, 8)
+$stack.Margin = New-Object System.Windows.Thickness(16, 12, 16, 9)
 
 $hdr = New-Object System.Windows.Controls.DockPanel
 if ($badge) {
   $bb = New-Object System.Windows.Controls.Border
-  $bb.Background = $badgeBgBrush; $bb.BorderBrush = $borderBrush; $bb.BorderThickness = New-Object System.Windows.Thickness(1)
-  $bb.CornerRadius = New-Object System.Windows.CornerRadius(9); $bb.Padding = New-Object System.Windows.Thickness(7, 1, 7, 1)
+  $bb.Background = $pillBgBrush; $bb.CornerRadius = New-Object System.Windows.CornerRadius(9)
+  $bb.Padding = New-Object System.Windows.Thickness(8, 2, 8, 2)
   $bb.Margin = New-Object System.Windows.Thickness(8, 0, 0, 0); $bb.VerticalAlignment = 'Center'
   $bt = New-Object System.Windows.Controls.TextBlock
   $bt.Text = $badge; $bt.FontSize = 10.5; $bt.FontWeight = [System.Windows.FontWeights]::SemiBold; $bt.Foreground = $accentBrush
   $bb.Child = $bt; [System.Windows.Controls.DockPanel]::SetDock($bb, 'Right'); [void]$hdr.Children.Add($bb)
 }
+$titleRow = New-Object System.Windows.Controls.StackPanel
+$titleRow.Orientation = 'Horizontal'
+$dot = New-Object System.Windows.Shapes.Ellipse
+$dot.Width = 7.5; $dot.Height = 7.5; $dot.Fill = $accentBrush
+$dot.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0); $dot.VerticalAlignment = 'Center'
+[void]$titleRow.Children.Add($dot)
 $tt = New-Object System.Windows.Controls.TextBlock
-$tt.Text = $title; $tt.FontSize = 13.5; $tt.FontWeight = [System.Windows.FontWeights]::Bold
-$tt.Foreground = [System.Windows.Media.Brushes]::White; $tt.TextTrimming = 'CharacterEllipsis'
-[void]$hdr.Children.Add($tt); [void]$stack.Children.Add($hdr)
+$tt.Text = $title; $tt.FontSize = 13; $tt.FontWeight = [System.Windows.FontWeights]::SemiBold
+$tt.Foreground = $titleBrush; $tt.TextTrimming = 'CharacterEllipsis'
+[void]$titleRow.Children.Add($tt)
+[void]$hdr.Children.Add($titleRow); [void]$stack.Children.Add($hdr)
 
 $mt = New-Object System.Windows.Controls.TextBlock
-$mt.Text = $message; $mt.FontSize = 12; $mt.TextWrapping = 'Wrap'; $mt.Margin = New-Object System.Windows.Thickness(0, 5, 0, 0)
-$mt.Foreground = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(222, 224, 229, 238))
+$mt.Text = $message; $mt.FontSize = 12; $mt.TextWrapping = 'Wrap'; $mt.Margin = New-Object System.Windows.Thickness(0, 6, 0, 0)
+$mt.Foreground = $msgBrush
 [void]$stack.Children.Add($mt)
 
 if ($meta) {
   $ml = New-Object System.Windows.Controls.TextBlock
   $ml.Text = $meta; $ml.FontSize = 10.5; $ml.Margin = New-Object System.Windows.Thickness(0, 5, 0, 0); $ml.TextTrimming = 'CharacterEllipsis'
-  $ml.Foreground = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(165, 180, 188, 200))
+  $ml.Foreground = $metaBrush
   [void]$stack.Children.Add($ml)
 }
 
-[void]$dock.Children.Add($stack); [void]$grid.Children.Add($dock); $root.Child = $grid; $win.Content = $root
+[void]$dock.Children.Add($stack); $root.Child = $dock; $win.Content = $root
 
 $win.Add_SourceInitialized({
   $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($win)).Handle
@@ -135,7 +154,7 @@ $timer.Add_Tick({
   if ($script:elapsed -lt 0.16) { $a = $targetOpacity * ($script:elapsed / 0.16) }
   elseif ($script:elapsed -gt ($durationSec - 0.24)) { $a = $targetOpacity * [Math]::Max(0.0, ($durationSec - $script:elapsed) / 0.24) }
   $win.Opacity = $a
-  $prog.Width = ($width - 5) * [Math]::Max(0.0, 1.0 - $script:elapsed / $durationSec)
+  $prog.Width = $width * [Math]::Max(0.0, 1.0 - $script:elapsed / $durationSec)
 })
 $timer.Start()
 [void]$win.ShowDialog()

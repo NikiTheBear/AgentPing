@@ -208,22 +208,22 @@ def notify_event(
             channels.append("tts")
 
     if status == "error":
-        accent = "#ef4444"
+        accent = "#C2515A"
         badge = "失败/中断"
         pulses = 2
         preset = sound_override or ch_cfg["sound"]["errorPreset"]
     elif status == "request":
-        accent = "#f59e0b"
+        accent = "#C98A2E"
         badge = "等待确认"
         pulses = 2
         preset = sound_override or ch_cfg["sound"]["requestPreset"]
     elif status == "pending":
-        accent = "#06b6d4"
+        accent = "#4F7CAC"
         badge = "阶段回复"
         pulses = 1
         preset = sound_override or app_cfg.get("soundPreset") or ch_cfg["sound"]["donePreset"]
     else:
-        accent = str(app_meta.get("color") or "#10b981")
+        accent = str(app_meta.get("color") or "#2EA07B")
         badge = "测试" if status == "test" else "已完成"
         pulses = 1
         preset = sound_override or app_cfg.get("soundPreset") or ch_cfg["sound"]["donePreset"]

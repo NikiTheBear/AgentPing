@@ -28,15 +28,27 @@ public static class AgentPingFlashWin32 {
 }
 "@
 
-$accent = if ($p.accent) { [string]$p.accent } else { "#10b981" }
+$accent = if ($p.accent) { [string]$p.accent } else { "#2EA07B" }
 $thickness = [Math]::Max(4, [Math]::Min(28, [int]$p.thicknessPx))
+$depth = $thickness * 4.5
 $durationSec = [Math]::Max(0.35, [Math]::Min(3.0, [double]$p.durationMs / 1000.0))
 $maxIntensity = [Math]::Max(0.25, [Math]::Min(1.0, [double]$p.intensity))
 $pulses = [Math]::Max(1, [Math]::Min(3, [int]$p.pulses))
 
 $c = [System.Windows.Media.ColorConverter]::ConvertFromString($accent)
-$rimBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(238, $c.R, $c.G, $c.B))
-$glowBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.Color]::FromArgb(72, $c.R, $c.G, $c.B))
+$edgeC = [System.Windows.Media.Color]::FromArgb(158, $c.R, $c.G, $c.B)
+$midC = [System.Windows.Media.Color]::FromArgb(46, $c.R, $c.G, $c.B)
+$clearC = [System.Windows.Media.Color]::FromArgb(0, $c.R, $c.G, $c.B)
+
+function New-EdgeBrush($sx, $sy, $ex, $ey) {
+  $b = New-Object System.Windows.Media.LinearGradientBrush
+  $b.StartPoint = New-Object System.Windows.Point($sx, $sy)
+  $b.EndPoint = New-Object System.Windows.Point($ex, $ey)
+  [void]$b.GradientStops.Add((New-Object System.Windows.Media.GradientStop($edgeC, 0.0)))
+  [void]$b.GradientStops.Add((New-Object System.Windows.Media.GradientStop($midC, 0.35)))
+  [void]$b.GradientStops.Add((New-Object System.Windows.Media.GradientStop($clearC, 1.0)))
+  return $b
+}
 
 $scaleX = 1.0; $scaleY = 1.0
 try {
@@ -56,11 +68,13 @@ foreach ($scr in [System.Windows.Forms.Screen]::AllScreens) {
   $win.Width = $b.Width / $scaleX; $win.Height = $b.Height / $scaleY
   $win.Opacity = 0.0
 
-  $outer = New-Object System.Windows.Controls.Border
-  $outer.BorderBrush = $rimBrush; $outer.BorderThickness = New-Object System.Windows.Thickness($thickness)
-  $inner = New-Object System.Windows.Controls.Border
-  $inner.BorderBrush = $glowBrush; $inner.BorderThickness = New-Object System.Windows.Thickness([Math]::Round($thickness * 1.6))
-  $outer.Child = $inner; $win.Content = $outer
+  $grid = New-Object System.Windows.Controls.Grid
+  $topR = New-Object System.Windows.Shapes.Rectangle; $topR.Height = $depth; $topR.VerticalAlignment = 'Top'; $topR.Fill = (New-EdgeBrush 0.5 0 0.5 1)
+  $botR = New-Object System.Windows.Shapes.Rectangle; $botR.Height = $depth; $botR.VerticalAlignment = 'Bottom'; $botR.Fill = (New-EdgeBrush 0.5 1 0.5 0)
+  $leftR = New-Object System.Windows.Shapes.Rectangle; $leftR.Width = $depth; $leftR.HorizontalAlignment = 'Left'; $leftR.Fill = (New-EdgeBrush 0 0.5 1 0.5)
+  $rightR = New-Object System.Windows.Shapes.Rectangle; $rightR.Width = $depth; $rightR.HorizontalAlignment = 'Right'; $rightR.Fill = (New-EdgeBrush 1 0.5 0 0.5)
+  [void]$grid.Children.Add($topR); [void]$grid.Children.Add($botR); [void]$grid.Children.Add($leftR); [void]$grid.Children.Add($rightR)
+  $win.Content = $grid
 
   $win.Add_SourceInitialized({
     param($sender, $e)

@@ -6,16 +6,34 @@ private let kBundleId = "com.local.agentping"
 private let kLaunchAgentLabel = "com.local.agentping"
 private let kDefaultPort = 47831
 
+func isDarkAppearance() -> Bool {
+    let match = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua])
+    return match == .darkAqua
+}
+
 func hexToColor(_ hex: String, alpha: CGFloat = 1.0) -> NSColor {
     var clean = hex.trimmingCharacters(in: .whitespacesAndNewlines)
     if clean.hasPrefix("#") { clean.removeFirst() }
     guard clean.count == 6, let val = UInt32(clean, radix: 16) else {
-        return NSColor(calibratedRed: 0.06, green: 0.73, blue: 0.51, alpha: alpha)
+        return NSColor(srgbRed: 0.18, green: 0.63, blue: 0.48, alpha: alpha)
     }
     let r = CGFloat((val >> 16) & 0xFF) / 255.0
     let g = CGFloat((val >> 8) & 0xFF) / 255.0
     let b = CGFloat(val & 0xFF) / 255.0
-    return NSColor(calibratedRed: r, green: g, blue: b, alpha: alpha)
+    return NSColor(srgbRed: r, green: g, blue: b, alpha: alpha)
+}
+
+func refinedTone(_ status: String, fallbackHex: String, isDark: Bool) -> NSColor {
+    switch status {
+    case "error":
+        return isDark ? hexToColor("#D96F77") : hexToColor("#B23E48")
+    case "request":
+        return isDark ? hexToColor("#DCA24A") : hexToColor("#A86A14")
+    case "pending":
+        return isDark ? hexToColor("#6C9BC9") : hexToColor("#3B6B9C")
+    default:
+        return hexToColor(fallbackHex)
+    }
 }
 
 func targetScreen() -> NSScreen {
@@ -48,18 +66,43 @@ final class HUDToast: NSObject {
         let message = (payload["message"] as? String) ?? ""
         let meta = (payload["meta"] as? String) ?? ""
         let badge = (payload["badge"] as? String) ?? ""
-        let accent = hexToColor((payload["accent"] as? String) ?? "#10b981")
+        let status = (payload["status"] as? String) ?? "done"
+        let dark = isDarkAppearance()
+        let accent = refinedTone(status, fallbackHex: (payload["accent"] as? String) ?? "#2EA07B", isDark: dark)
         let position = (payload["position"] as? String) ?? "top-right"
         self.duration = max(2.0, (payload["durationSeconds"] as? Double) ?? 6.0)
-        self.targetOpacity = CGFloat(max(0.5, min(1.0, (payload["opacity"] as? Double) ?? 0.94)))
+        self.targetOpacity = CGFloat(max(0.7, min(1.0, (payload["opacity"] as? Double) ?? 0.98)))
         self.macAppName = (payload["macApp"] as? String) ?? ""
 
-        let width: CGFloat = 372
+        // Semantic high-contrast card colors matching macOS Light / Dark mode
+        let cardFill = dark
+            ? NSColor(srgbRed: 0.09, green: 0.095, blue: 0.115, alpha: 0.94)
+            : NSColor(srgbRed: 0.995, green: 0.995, blue: 1.0, alpha: 0.95)
+        let cardBorder = dark
+            ? NSColor(white: 1.0, alpha: 0.11)
+            : NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: 0.10)
+        let titleColor = dark
+            ? NSColor(srgbRed: 0.95, green: 0.95, blue: 0.96, alpha: 1.0)
+            : NSColor(srgbRed: 0.09, green: 0.09, blue: 0.11, alpha: 1.0)
+        let bodyColor = dark
+            ? NSColor(srgbRed: 0.69, green: 0.71, blue: 0.75, alpha: 1.0)
+            : NSColor(srgbRed: 0.32, green: 0.33, blue: 0.37, alpha: 1.0)
+        let metaColor = dark
+            ? NSColor(srgbRed: 0.49, green: 0.51, blue: 0.56, alpha: 1.0)
+            : NSColor(srgbRed: 0.49, green: 0.51, blue: 0.56, alpha: 1.0)
+        let pillFill = dark
+            ? accent.withAlphaComponent(0.14)
+            : accent.withAlphaComponent(0.10)
+        let closeTint = dark
+            ? NSColor(white: 0.56, alpha: 1.0)
+            : NSColor(white: 0.54, alpha: 1.0)
+
+        let width: CGFloat = 356
         let hasMeta = !meta.isEmpty
-        let height: CGFloat = message.count > 44 ? (hasMeta ? 114 : 96) : (hasMeta ? 96 : 80)
-        let margin: CGFloat = 18
-        let gap: CGFloat = 12
-        self.barMaxWidth = width - 5
+        let height: CGFloat = message.count > 40 ? (hasMeta ? 110 : 92) : (hasMeta ? 92 : 76)
+        let margin: CGFloat = 16
+        let gap: CGFloat = 10
+        self.barMaxWidth = width
 
         let vf = targetScreen().visibleFrame
         var x = vf.maxX - width - margin
@@ -83,36 +126,43 @@ final class HUDToast: NSObject {
         self.panel = p
 
         let visual = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: width, height: height))
-        visual.material = .hudWindow
+        visual.material = dark ? .hudWindow : .popover
+        visual.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         visual.blendingMode = .behindWindow
         visual.state = .active
         visual.wantsLayer = true
         visual.layer?.cornerRadius = 14
         visual.layer?.masksToBounds = true
-        visual.layer?.backgroundColor = NSColor(calibratedRed: 0.08, green: 0.09, blue: 0.13, alpha: 0.86).cgColor
-        visual.layer?.borderWidth = 1.0
-        visual.layer?.borderColor = accent.withAlphaComponent(0.45).cgColor
         p.contentView = visual
 
-        // Left accent stripe
-        let stripe = NSView(frame: NSRect(x: 0, y: 0, width: 5, height: height))
-        stripe.wantsLayer = true
-        stripe.layer?.backgroundColor = accent.cgColor
-        visual.addSubview(stripe)
+        // Real opaque-enough tinted backdrop ABOVE NSVisualEffectView so contrast is always razor sharp
+        let surface = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+        surface.wantsLayer = true
+        surface.layer?.cornerRadius = 14
+        surface.layer?.masksToBounds = true
+        surface.layer?.backgroundColor = cardFill.cgColor
+        surface.layer?.borderWidth = 1.0
+        surface.layer?.borderColor = cardBorder.cgColor
+        visual.addSubview(surface)
 
-        // Badge pill
-        let rightReserve: CGFloat = badge.isEmpty ? 36 : 108
+        // Small refined status dot next to title (no loud slab!)
+        let dot = NSView(frame: NSRect(x: 16, y: height - 25, width: 7.5, height: 7.5))
+        dot.wantsLayer = true
+        dot.layer?.cornerRadius = 3.75
+        dot.layer?.backgroundColor = accent.cgColor
+        surface.addSubview(dot)
+
+        // Badge pill (subtle tint, no hard border!)
+        let rightReserve: CGFloat = badge.isEmpty ? 38 : 104
         if !badge.isEmpty {
-            let pill = NSView(frame: NSRect(x: width - 98, y: height - 29, width: 66, height: 18))
+            let pill = NSView(frame: NSRect(x: width - 94, y: height - 30, width: 60, height: 19))
             pill.wantsLayer = true
-            pill.layer?.cornerRadius = 9
-            pill.layer?.backgroundColor = accent.withAlphaComponent(0.22).cgColor
-            pill.layer?.borderWidth = 0.75
-            pill.layer?.borderColor = accent.withAlphaComponent(0.55).cgColor
-            visual.addSubview(pill)
+            pill.layer?.cornerRadius = 9.5
+            pill.layer?.backgroundColor = pillFill.cgColor
+            surface.addSubview(pill)
 
             let bl = NSTextField(labelWithString: badge)
-            bl.frame = NSRect(x: 0, y: 1, width: 66, height: 15)
+            bl.frame = NSRect(x: 0, y: 1.5, width: 60, height: 16)
             bl.alignment = .center
             bl.font = .systemFont(ofSize: 10.5, weight: .semibold)
             bl.textColor = accent
@@ -121,35 +171,35 @@ final class HUDToast: NSObject {
 
         // Title
         let titleLabel = NSTextField(labelWithString: title)
-        titleLabel.frame = NSRect(x: 16, y: height - 31, width: width - 16 - rightReserve, height: 21)
-        titleLabel.font = .systemFont(ofSize: 13.5, weight: .bold)
-        titleLabel.textColor = NSColor(calibratedWhite: 0.98, alpha: 1.0)
+        titleLabel.frame = NSRect(x: 30, y: height - 31, width: width - 30 - rightReserve, height: 21)
+        titleLabel.font = .systemFont(ofSize: 13.0, weight: .semibold)
+        titleLabel.textColor = titleColor
         titleLabel.lineBreakMode = .byTruncatingTail
-        visual.addSubview(titleLabel)
+        surface.addSubview(titleLabel)
 
         // Message
-        let msgBottom: CGFloat = hasMeta ? 26 : 11
+        let msgBottom: CGFloat = hasMeta ? 25 : 12
         let msgLabel = NSTextField(wrappingLabelWithString: message)
-        msgLabel.frame = NSRect(x: 16, y: msgBottom, width: width - 30, height: height - 36 - msgBottom)
+        msgLabel.frame = NSRect(x: 16, y: msgBottom, width: width - 34, height: height - 36 - msgBottom)
         msgLabel.font = .systemFont(ofSize: 12.0, weight: .regular)
-        msgLabel.textColor = NSColor(calibratedWhite: 0.85, alpha: 1.0)
-        visual.addSubview(msgLabel)
+        msgLabel.textColor = bodyColor
+        surface.addSubview(msgLabel)
 
         // Meta
         if hasMeta {
             let ml = NSTextField(labelWithString: meta)
-            ml.frame = NSRect(x: 16, y: 9, width: width - 30, height: 15)
-            ml.font = .systemFont(ofSize: 10.5, weight: .medium)
-            ml.textColor = NSColor(calibratedWhite: 0.58, alpha: 1.0)
+            ml.frame = NSRect(x: 16, y: 9, width: width - 34, height: 15)
+            ml.font = .monospacedDigitSystemFont(ofSize: 10.5, weight: .medium)
+            ml.textColor = metaColor
             ml.lineBreakMode = .byTruncatingTail
-            visual.addSubview(ml)
+            surface.addSubview(ml)
         }
 
-        // Progress bar
-        let pb = NSView(frame: NSRect(x: 5, y: 0, width: width - 5, height: 3))
+        // Subtle 2px progress hairline
+        let pb = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 2))
         pb.wantsLayer = true
-        pb.layer?.backgroundColor = accent.withAlphaComponent(0.9).cgColor
-        visual.addSubview(pb)
+        pb.layer?.backgroundColor = accent.withAlphaComponent(dark ? 0.65 : 0.55).cgColor
+        surface.addSubview(pb)
         self.progressBar = pb
 
         super.init()
@@ -161,17 +211,17 @@ final class HUDToast: NSObject {
         cardBtn.isTransparent = true
         cardBtn.target = self
         cardBtn.action = #selector(cardClicked)
-        visual.addSubview(cardBtn)
+        surface.addSubview(cardBtn)
 
         // Top-right close button (dismiss only)
-        let closeBtn = NSButton(frame: NSRect(x: width - 27, y: height - 29, width: 20, height: 20))
+        let closeBtn = NSButton(frame: NSRect(x: width - 29, y: height - 30, width: 20, height: 20))
         closeBtn.title = "×"
         closeBtn.isBordered = false
-        closeBtn.font = .systemFont(ofSize: 15, weight: .medium)
-        closeBtn.contentTintColor = NSColor(calibratedWhite: 0.65, alpha: 1.0)
+        closeBtn.font = .systemFont(ofSize: 15, weight: .regular)
+        closeBtn.contentTintColor = closeTint
         closeBtn.target = self
         closeBtn.action = #selector(dismissClicked)
-        visual.addSubview(closeBtn)
+        surface.addSubview(closeBtn)
 
         // Show WITHOUT stealing focus — works natively on macOS!
         p.orderFrontRegardless()
@@ -222,7 +272,7 @@ final class HUDToast: NSObject {
         }
         panel.alphaValue = alpha
         let remain = CGFloat(max(0.0, 1.0 - elapsed / duration))
-        progressBar.frame = NSRect(x: 5, y: 0, width: barMaxWidth * remain, height: 3)
+        progressBar.frame = NSRect(x: 0, y: 0, width: barMaxWidth * remain, height: 2)
     }
 }
 
@@ -239,15 +289,16 @@ final class EdgeFlashOverlay {
 
     init(payload: [String: Any], onDone: @escaping () -> Void) {
         self.onDone = onDone
-        let accent = hexToColor((payload["accent"] as? String) ?? "#10b981")
+        let accent = hexToColor((payload["accent"] as? String) ?? "#2EA07B")
         let thickness = CGFloat(max(4, min(28, (payload["thicknessPx"] as? Int) ?? 10)))
         self.duration = max(0.35, min(3.0, Double((payload["durationMs"] as? Int) ?? 900) / 1000.0))
         self.maxIntensity = CGFloat(max(0.25, min(1.0, (payload["intensity"] as? Double) ?? 0.85)))
         self.pulses = Double(max(1, min(3, (payload["pulses"] as? Int) ?? 1)))
 
-        let glow = thickness * 2.6
-        let glowColor = accent.withAlphaComponent(0.24)
-        let rimColor = accent.withAlphaComponent(0.95)
+        let glowDepth = thickness * 4.5
+        let edgeColor = accent.withAlphaComponent(0.62).cgColor
+        let midColor = accent.withAlphaComponent(0.18).cgColor
+        let clearColor = accent.withAlphaComponent(0.0).cgColor
 
         for scr in NSScreen.screens {
             let f = scr.frame
@@ -269,21 +320,20 @@ final class EdgeFlashOverlay {
             v.wantsLayer = true
             let w = f.width, h = f.height
 
-            func addBar(_ rect: NSRect, _ color: NSColor) {
-                let b = NSView(frame: rect)
-                b.wantsLayer = true
-                b.layer?.backgroundColor = color.cgColor
-                v.addSubview(b)
+            func addGradientEdge(_ rect: CGRect, start: CGPoint, end: CGPoint) {
+                let g = CAGradientLayer()
+                g.frame = rect
+                g.colors = [edgeColor, midColor, clearColor]
+                g.locations = [0.0, 0.35, 1.0]
+                g.startPoint = start
+                g.endPoint = end
+                v.layer?.addSublayer(g)
             }
-            addBar(NSRect(x: 0, y: h - glow, width: w, height: glow), glowColor)
-            addBar(NSRect(x: 0, y: 0, width: w, height: glow), glowColor)
-            addBar(NSRect(x: 0, y: 0, width: glow, height: h), glowColor)
-            addBar(NSRect(x: w - glow, y: 0, width: glow, height: h), glowColor)
-
-            addBar(NSRect(x: 0, y: h - thickness, width: w, height: thickness), rimColor)
-            addBar(NSRect(x: 0, y: 0, width: w, height: thickness), rimColor)
-            addBar(NSRect(x: 0, y: 0, width: thickness, height: h), rimColor)
-            addBar(NSRect(x: w - thickness, y: 0, width: thickness, height: h), rimColor)
+            // Soft inward vignette glow from all 4 screen edges (macOS / Apple Intelligence feel)
+            addGradientEdge(CGRect(x: 0, y: h - glowDepth, width: w, height: glowDepth), start: CGPoint(x: 0.5, y: 1), end: CGPoint(x: 0.5, y: 0))
+            addGradientEdge(CGRect(x: 0, y: 0, width: w, height: glowDepth), start: CGPoint(x: 0.5, y: 0), end: CGPoint(x: 0.5, y: 1))
+            addGradientEdge(CGRect(x: 0, y: 0, width: glowDepth, height: h), start: CGPoint(x: 0, y: 0.5), end: CGPoint(x: 1, y: 0.5))
+            addGradientEdge(CGRect(x: w - glowDepth, y: 0, width: glowDepth, height: h), start: CGPoint(x: 1, y: 0.5), end: CGPoint(x: 0, y: 0.5))
 
             p.contentView = v
             p.orderFrontRegardless()

@@ -28,19 +28,19 @@ def render_icon(size: int):
     d = ImageDraw.Draw(img)
     pad = int(size * 0.08)
     r = int(size * 0.22)
-    d.rounded_rectangle([pad, pad, size - pad, size - pad], radius=r, fill=(15, 23, 42, 255), outline=(56, 189, 248, 255), width=max(2, size // 28))
-    # Bell silhouette
-    cx, cy = size * 0.5, size * 0.48
-    bw = size * 0.42
-    bh = size * 0.36
-    d.pieslice([cx - bw/2, cy - bh/2 - size*0.04, cx + bw/2, cy + bh/2], 180, 360, fill=(56, 189, 248, 255))
-    d.rectangle([cx - bw/2, cy - size*0.02, cx + bw/2, cy + bh*0.42], fill=(56, 189, 248, 255))
-    d.rounded_rectangle([cx - bw*0.62, cy + bh*0.36, cx + bw*0.62, cy + bh*0.50], radius=max(2, size//32), fill=(56, 189, 248, 255))
-    d.ellipse([cx - size*0.07, cy + bh*0.50, cx + size*0.07, cy + bh*0.68], fill=(16, 185, 129, 255))
-    # Notification dot
-    dr = size * 0.11
+    d.rounded_rectangle([pad, pad, size - pad, size - pad], radius=r, fill=(24, 24, 27, 255), outline=(63, 63, 70, 255), width=max(1, size // 42))
+    # Minimalist monochrome bell silhouette
+    cx, cy = size * 0.5, size * 0.49
+    bw = size * 0.40
+    bh = size * 0.34
+    d.pieslice([cx - bw/2, cy - bh/2 - size*0.04, cx + bw/2, cy + bh/2], 180, 360, fill=(244, 244, 245, 255))
+    d.rectangle([cx - bw/2, cy - size*0.02, cx + bw/2, cy + bh*0.40], fill=(244, 244, 245, 255))
+    d.rounded_rectangle([cx - bw*0.60, cy + bh*0.34, cx + bw*0.60, cy + bh*0.48], radius=max(2, size//32), fill=(244, 244, 245, 255))
+    d.ellipse([cx - size*0.065, cy + bh*0.49, cx + size*0.065, cy + bh*0.66], fill=(212, 212, 216, 255))
+    # Subtle sage status dot
+    dr = size * 0.095
     dx, dy = size * 0.72, size * 0.26
-    d.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=(16, 185, 129, 255), outline=(15, 23, 42, 255), width=max(2, size // 36))
+    d.ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=(52, 179, 138, 255), outline=(24, 24, 27, 255), width=max(2, size // 36))
     return img
 
 sizes = [16, 32, 64, 128, 256, 512]

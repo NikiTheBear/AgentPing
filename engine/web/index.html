@@ -3,34 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgentPing · AI 任务完成提醒</title>
+<title>AgentPing · AI 任务提醒</title>
 <style>
 :root {
-  --bg: #0e1016;
-  --surface: #161a24;
-  --surface-2: #1e2330;
-  --text: #f1f5f9;
-  --muted: #94a3b8;
-  --dim: #64748b;
-  --border: rgba(148, 163, 184, 0.16);
-  --ok: #10b981;
-  --ok-soft: rgba(16, 185, 129, 0.15);
-  --warn: #f59e0b;
-  --crit: #ef4444;
-  --crit-soft: rgba(239, 68, 68, 0.16);
-  --accent: #38bdf8;
-  --radius: 12px;
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --surface-2: #f4f4f6;
+  --surface-3: #ebebef;
+  --text: #18181b;
+  --muted: #52525b;
+  --dim: #71717a;
+  --border: rgba(24, 24, 27, 0.09);
+  --border-strong: rgba(24, 24, 27, 0.16);
+  --ink-accent: #18181b;
+  --ok: #1f7a5c;
+  --ok-soft: rgba(31, 122, 92, 0.10);
+  --warn: #a86a14;
+  --warn-soft: rgba(168, 106, 20, 0.10);
+  --crit: #b23e48;
+  --crit-soft: rgba(178, 62, 72, 0.10);
+  --code-bg: #f4f4f6;
+  --radius: 14px;
   --radius-sm: 8px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
-@media (prefers-color-scheme: light) {
+@media (prefers-color-scheme: dark) {
   :root {
-    --bg: #f6f8fb;
-    --surface: #ffffff;
-    --surface-2: #f1f5f9;
-    --text: #0f172a;
-    --muted: #475569;
-    --dim: #64748b;
-    --border: rgba(15, 23, 42, 0.11);
+    --bg: #0c0d10;
+    --surface: #14151a;
+    --surface-2: #1b1d24;
+    --surface-3: #24262f;
+    --text: #ececef;
+    --muted: #a1a4ae;
+    --dim: #717582;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --ink-accent: #ececef;
+    --ok: #46b891;
+    --ok-soft: rgba(70, 184, 145, 0.13);
+    --warn: #dca24a;
+    --warn-soft: rgba(220, 162, 74, 0.13);
+    --crit: #d96f77;
+    --crit-soft: rgba(217, 111, 119, 0.13);
+    --code-bg: #0f1014;
+    --shadow-card: none;
   }
 }
 * { box-sizing: border-box; }
@@ -38,154 +54,173 @@ html, body {
   margin: 0; padding: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 .app {
-  max-width: 820px;
+  max-width: 800px;
   margin: 0 auto;
-  padding: 18px 20px 30px;
+  padding: 20px 22px 34px;
 }
 .header {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
 }
 .brand { display: flex; align-items: center; gap: 11px; }
 .brand-icon {
-  width: 36px; height: 36px; border-radius: 10px;
-  background: linear-gradient(135deg, #0f172a, #1e293b);
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  width: 34px; height: 34px; border-radius: 9px;
+  background: var(--text);
+  color: var(--bg);
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
-.brand-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
-.brand-sub { font-size: 11.5px; color: var(--muted); }
+.brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.brand-sub { font-size: 11.5px; color: var(--dim); }
 .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pill-status {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 10px; border-radius: 999px;
-  font-size: 11.5px; font-weight: 600;
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  background: var(--ok-soft); color: var(--ok);
+  font-size: 11.5px; font-weight: 500;
+  border: 1px solid var(--border);
+  background: var(--surface); color: var(--text);
 }
-.pill-status.muted {
-  border-color: var(--border); background: var(--surface-2); color: var(--muted);
-}
-.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill-status .dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--ok); }
+.pill-status.muted { color: var(--dim); }
+.pill-status.muted .dot { background: var(--dim); }
 .save-toast {
   font-size: 11px; color: var(--ok); background: var(--ok-soft);
   padding: 3px 9px; border-radius: 999px; opacity: 0; transition: opacity 0.2s;
+  font-weight: 500;
 }
 .save-toast.show { opacity: 1; }
 button, select { font-family: inherit; font-size: 12px; }
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 5px 11px; border-radius: var(--radius-sm);
-  border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
-  cursor: pointer; transition: 0.14s ease; white-space: nowrap; font-weight: 500;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  cursor: pointer; transition: background 0.14s, border-color 0.14s, transform 0.08s;
+  white-space: nowrap; font-weight: 500;
+  box-shadow: var(--shadow-card);
 }
-.btn:hover { border-color: rgba(148, 163, 184, 0.38); filter: brightness(1.06); }
-.btn:active { transform: translateY(1px); }
-.btn-sm { padding: 3px 8px; font-size: 11px; }
-.btn-primary {
-  background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.45); color: var(--ok); font-weight: 600;
+.btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.btn:active { transform: translateY(0.5px); }
+.btn-sm { padding: 3px 9px; font-size: 11px; box-shadow: none; }
+.btn-solid {
+  background: var(--text); color: var(--bg); border-color: transparent;
 }
-.btn-danger {
-  background: var(--crit-soft); border-color: rgba(239, 68, 68, 0.45); color: var(--crit); font-weight: 600;
-}
+.btn-solid:hover { opacity: 0.88; background: var(--text); border-color: transparent; }
+.btn-ghost-danger { color: var(--crit); }
+.btn-ghost-danger:hover { background: var(--crit-soft); border-color: transparent; }
+.btn-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 .select {
   padding: 4px 8px; border-radius: var(--radius-sm);
-  border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
-  max-width: 190px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  max-width: 190px; outline: none;
 }
+.select:focus { border-color: var(--border-strong); }
 .tabs {
-  display: flex; gap: 4px; padding: 4px;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); margin-bottom: 14px;
+  display: flex; gap: 3px; padding: 3px;
+  background: var(--surface-3);
+  border-radius: 10px; margin-bottom: 16px;
 }
 .tab {
-  flex: 1; padding: 8px 10px; border: none; border-radius: var(--radius-sm);
-  background: transparent; color: var(--muted); font-weight: 600; cursor: pointer;
+  flex: 1; padding: 6.5px 10px; border: none; border-radius: 7.5px;
+  background: transparent; color: var(--muted); font-weight: 500; cursor: pointer;
+  transition: background 0.14s, color 0.14s;
 }
 .tab:hover { color: var(--text); }
 .tab.active {
-  background: var(--surface-2); color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--surface); color: var(--text); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px;
+  border-radius: var(--radius); padding: 15px 17px; margin-bottom: 13px;
+  box-shadow: var(--shadow-card);
 }
-.card-title { font-size: 13.5px; font-weight: 700; margin-bottom: 2px; }
-.card-sub { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; }
-.app-list { display: flex; flex-direction: column; gap: 9px; }
+.card-title { font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em; margin-bottom: 2px; }
+.card-sub { font-size: 11.5px; color: var(--dim); margin-bottom: 12px; }
+.test-strip {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 13px;
+}
+.app-list { display: flex; flex-direction: column; }
 .app-item {
-  display: grid; grid-template-columns: 4px 1fr; gap: 12px;
-  background: var(--surface-2); border: 1px solid var(--border);
-  border-radius: 10px; padding: 11px 13px;
+  padding: 13px 2px;
+  border-bottom: 1px solid var(--border);
 }
-.app-stripe { border-radius: 99px; }
+.app-item:first-child { padding-top: 2px; }
+.app-item:last-child { border-bottom: none; padding-bottom: 2px; }
 .app-top {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
 .app-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.app-name { font-size: 13.5px; font-weight: 700; }
+.app-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.app-name { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; }
 .badge {
-  font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
-  background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-weight: 600;
+  font-size: 10.5px; padding: 1.5px 7px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--muted); font-weight: 500;
 }
-.badge-ok { background: var(--ok-soft); border-color: rgba(16, 185, 129, 0.4); color: var(--ok); }
-.app-desc { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
-.app-note { font-size: 11px; color: var(--dim); margin-top: 2px; }
+.badge-ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.badge-warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.badge-crit { background: var(--crit-soft); border-color: transparent; color: var(--crit); }
+.app-desc { font-size: 11.5px; color: var(--muted); margin-top: 4px; padding-left: 16px; }
+.app-note { font-size: 11px; color: var(--dim); margin-top: 2px; padding-left: 16px; }
 .app-controls {
-  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 8px;
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 9px; padding-left: 16px;
 }
 .code-box {
-  margin-top: 8px; padding: 7px 10px; border-radius: 7px;
-  background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border);
+  margin-top: 8px; margin-left: 16px; padding: 7px 10px; border-radius: 8px;
+  background: var(--code-bg); border: 1px solid var(--border);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px; color: var(--muted); overflow-x: auto; white-space: nowrap;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 10px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  padding: 11px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap;
 }
 .row:last-child { border-bottom: none; padding-bottom: 2px; }
-.row-label { font-weight: 600; font-size: 12.5px; }
-.row-desc { font-size: 11px; color: var(--muted); }
+.row-label { font-weight: 550; font-size: 12.5px; }
+.row-desc { font-size: 11px; color: var(--dim); margin-top: 1px; }
 .row-ctrl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-input[type="range"] { width: 120px; accent-color: #10b981; cursor: pointer; }
-.val { min-width: 40px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 12px; }
-.switch { position: relative; display: inline-block; width: 38px; height: 21px; flex-shrink: 0; }
+input[type="range"] { width: 116px; accent-color: var(--ink-accent); cursor: pointer; }
+.val { min-width: 38px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted); }
+.switch { position: relative; display: inline-block; width: 36px; height: 20px; flex-shrink: 0; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .track {
   position: absolute; inset: 0; border-radius: 999px;
-  background: var(--surface); border: 1px solid var(--border); cursor: pointer; transition: 0.16s;
+  background: var(--surface-3); border: 1px solid var(--border);
+  cursor: pointer; transition: 0.16s ease;
 }
 .track::before {
-  content: ""; position: absolute; width: 15px; height: 15px; left: 2px; top: 2px;
-  border-radius: 50%; background: var(--muted); transition: 0.16s;
+  content: ""; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px;
+  border-radius: 50%; background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  transition: transform 0.16s ease;
 }
-.switch input:checked + .track { background: rgba(16, 185, 129, 0.25); border-color: rgba(16, 185, 129, 0.7); }
-.switch input:checked + .track::before { transform: translateX(17px); background: #10b981; }
-.hist-list { display: flex; flex-direction: column; gap: 8px; }
+.switch input:checked + .track {
+  background: var(--text); border-color: var(--text);
+}
+.switch input:checked + .track::before {
+  transform: translateX(16px); background: var(--bg);
+}
+.hist-list { display: flex; flex-direction: column; }
 .hist-item {
-  display: grid; grid-template-columns: 4px 1fr; gap: 10px;
-  background: var(--surface-2); border: 1px solid var(--border);
-  border-radius: var(--radius-sm); padding: 9px 11px;
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 11px 2px; border-bottom: 1px solid var(--border);
 }
+.hist-item:last-child { border-bottom: none; padding-bottom: 2px; }
+.hist-dot { width: 7.5px; height: 7.5px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+.hist-body { flex: 1; min-width: 0; }
 .hist-top { display: flex; justify-content: space-between; gap: 8px; }
-.hist-title { font-weight: 700; font-size: 12.5px; }
-.hist-time { font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+.hist-title { font-weight: 600; font-size: 12.5px; }
+.hist-time { font-size: 10.5px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hist-msg { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-.hist-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
-.empty { text-align: center; color: var(--muted); padding: 28px 16px; }
-.test-strip {
-  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
-}
+.hist-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.empty { text-align: center; color: var(--dim); padding: 30px 16px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -265,19 +300,25 @@ function toggle(path, checked) {
   return `<label class="switch"><input type="checkbox" data-toggle="${esc(path)}" ${checked ? "checked" : ""}><span class="track"></span></label>`;
 }
 
+function badgeClassForStatus(status) {
+  if (status === "error") return "badge badge-crit";
+  if (status === "request") return "badge badge-warn";
+  return "badge badge-ok";
+}
+
 function renderApps() {
   const curlDone = `curl -X POST -H "Content-Type: application/json" -d '{"source":"deepseek_harness","status":"done","title":"DSH 任务已完成","message":"请查看结果"}' ${data.webhookUrl}`;
   const curlReq = `curl -X POST -H "Content-Type: application/json" -d '{"source":"deepseek_harness","status":"request","title":"DSH 等待确认","message":"需要批准执行"}' ${data.webhookUrl}`;
   return `
     <div class="test-strip">
-      <button class="btn btn-primary" data-test="antigravity" data-status="test">测试完成提醒</button>
-      <button class="btn" style="background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.45);color:#f59e0b;font-weight:600" data-test="claude_code" data-status="request">测试等待确认（琥珀双闪）</button>
-      <button class="btn btn-danger" data-test="codex" data-status="error">测试失败双闪</button>
-      <button class="btn" data-flash-only="1">仅测边缘闪烁</button>
+      <button class="btn" data-test="antigravity" data-status="test"><span class="btn-dot" style="background:#2ea07b"></span>测试完成</button>
+      <button class="btn" data-test="claude_code" data-status="request"><span class="btn-dot" style="background:#c98a2e"></span>测试等待确认</button>
+      <button class="btn" data-test="codex" data-status="error"><span class="btn-dot" style="background:#c2515a"></span>测试失败</button>
+      <button class="btn" data-flash-only="1">仅测边缘柔光</button>
     </div>
     <div class="card">
-      <div class="card-title">监听的 7 个 AI 工具（完成 + AI 请求/等待确认 + 失败）</div>
-      <div class="card-sub">Antigravity、Cherry Studio、Codex 默认只读监听本地数据库（零侵入）；Claude Code / Gemini CLI / WorkBuddy 一键安装 Hook 后同时支持 Stop/AfterAgent（完成）与 Notification（权限请求/提问）。</div>
+      <div class="card-title">监听工具</div>
+      <div class="card-sub">Antigravity、Cherry Studio、Codex 自动只读监听本地数据库；Claude Code / Gemini CLI / WorkBuddy 支持一键安装 Stop / AfterAgent 与 Notification Hook。</div>
       <div class="app-list">
         ${data.apps.map(a => {
           const hk = a.hook || {};
@@ -287,31 +328,29 @@ function renderApps() {
             : "";
           return `
             <div class="app-item">
-              <div class="app-stripe" style="background:${esc(a.color)}"></div>
-              <div>
-                <div class="app-top">
-                  <div class="app-title-row">
-                    <span class="app-name">${esc(a.name)}</span>
-                    <span class="badge ${a.detected ? "badge-ok" : ""}">${a.detected ? "已检测到" : "未检测到 / 等待使用"}</span>
-                    <span class="badge">${esc(a.mode)}</span>
-                    ${hk.installed ? `<span class="badge badge-ok">Hook 已安装</span>` : ""}
-                  </div>
-                  ${toggle(`apps.${a.id}.enabled`, a.enabled)}
+              <div class="app-top">
+                <div class="app-title-row">
+                  <span class="app-dot" style="background:${esc(a.color)}"></span>
+                  <span class="app-name">${esc(a.name)}</span>
+                  <span class="badge ${a.detected ? "badge-ok" : ""}">${a.detected ? "已检测到" : "等待使用"}</span>
+                  <span class="badge">${esc(a.mode)}</span>
+                  ${hk.installed ? `<span class="badge badge-ok">Hook 已安装</span>` : ""}
                 </div>
-                <div class="app-desc">${esc(a.desc)}</div>
-                ${a.note ? `<div class="app-note">提示：${esc(a.note)}</div>` : ""}
-                <div class="app-controls">
-                  <select class="select" data-app-sound="${esc(a.id)}">${soundOptions(a.soundPreset, true)}</select>
-                  <button class="btn btn-sm" data-preview="${esc(a.soundPreset || data.config.channels.sound.donePreset)}">试听</button>
-                  <button class="btn btn-sm" data-test="${esc(a.id)}" data-status="test">测试弹窗</button>
-                  ${hk.supported
-                    ? (hk.installed
-                        ? `<button class="btn btn-sm btn-danger" data-unhook="${esc(a.id)}">移除 Hook</button>`
-                        : `<button class="btn btn-sm btn-primary" data-hook="${esc(a.id)}">一键安装 Hook</button>`)
-                    : ""}
-                </div>
-                ${curlSnippet}
+                ${toggle(`apps.${a.id}.enabled`, a.enabled)}
               </div>
+              <div class="app-desc">${esc(a.desc)}</div>
+              ${a.note ? `<div class="app-note">${esc(a.note)}</div>` : ""}
+              <div class="app-controls">
+                <select class="select" data-app-sound="${esc(a.id)}">${soundOptions(a.soundPreset, true)}</select>
+                <button class="btn btn-sm" data-preview="${esc(a.soundPreset || data.config.channels.sound.donePreset)}">试听</button>
+                <button class="btn btn-sm" data-test="${esc(a.id)}" data-status="test">测试</button>
+                ${hk.supported
+                  ? (hk.installed
+                      ? `<button class="btn btn-sm btn-ghost-danger" data-unhook="${esc(a.id)}">移除 Hook</button>`
+                      : `<button class="btn btn-sm btn-solid" data-hook="${esc(a.id)}">安装 Hook</button>`)
+                  : ""}
+              </div>
+              ${curlSnippet}
             </div>
           `;
         }).join("")}
@@ -328,32 +367,32 @@ function renderSettings() {
       <div class="row">
         <div>
           <div class="row-label">开机自动启动 AgentPing</div>
-          <div class="row-desc">${data.platform === "Darwin" ? "通过 macOS LaunchAgent（~/Library/LaunchAgents/com.local.agentping.plist）登录后台静默启动" : "通过 Windows 启动文件夹快捷方式登录后台静默启动"}</div>
+          <div class="row-desc">${data.platform === "Darwin" ? "macOS LaunchAgent 登录后后台静默运行" : "Windows 启动文件夹快捷方式静默运行"}</div>
         </div>
         <div class="row-ctrl">
           <label class="switch"><input type="checkbox" id="toggle-autostart" ${data.autoStart ? "checked" : ""}><span class="track"></span></label>
         </div>
       </div>
       <div class="row">
-        <div><div class="row-label">跳过手动取消 / 中断的任务</div><div class="row-desc">避免自己点取消时还弹提醒</div></div>
+        <div><div class="row-label">跳过手动取消 / 中断的任务</div><div class="row-desc">避免主动取消时弹出提醒</div></div>
         <div class="row-ctrl">${toggle("skipCanceled", data.config.skipCanceled)}</div>
       </div>
       <div class="row">
-        <div><div class="row-label">AI 请求 / 等待确认时提醒</div><div class="row-desc">当 Agent 发起提问、权限确认或授权审批时，使用琥珀色双闪 + 上扬提示音</div></div>
+        <div><div class="row-label">AI 请求 / 等待确认时提醒</div><div class="row-desc">提问、权限批准或授权审批时触发琥珀柔光双闪与上扬提示音</div></div>
         <div class="row-ctrl">${toggle("notifyOnRequest", data.config.notifyOnRequest)}</div>
       </div>
       <div class="row">
-        <div><div class="row-label">任务失败 / 出错时也提醒</div><div class="row-desc">失败事件使用红色双闪 + 错误提示音</div></div>
+        <div><div class="row-label">任务失败 / 出错时提醒</div><div class="row-desc">失败事件触发玫红柔光双闪与低沉提示音</div></div>
         <div class="row-ctrl">${toggle("notifyOnError", data.config.notifyOnError)}</div>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-title">穿透勿扰提醒方式（绕过系统 DND / 专注模式）</div>
-      <div class="card-sub">所有通道均不经过系统通知中心，常年开启勿扰模式依然即时感知。</div>
+      <div class="card-title">穿透勿扰提醒方式</div>
+      <div class="card-sub">三条通道均绕过系统通知中心，常年开启勿扰模式依然即时可见可闻。</div>
 
       <div class="row">
-        <div><div class="row-label">置顶悬浮提示浮窗</div><div class="row-desc">不抢焦点、全屏可见、点击浮窗直接跳转对应应用</div></div>
+        <div><div class="row-label">置顶悬浮卡片</div><div class="row-desc">自动适配浅色 / 深色外观，不抢焦点，点击卡片跳转对应应用</div></div>
         <div class="row-ctrl">
           <select class="select" data-sel="channels.hud.position">
             <option value="top-right" ${ch.hud.position === "top-right" ? "selected" : ""}>右上角</option>
@@ -365,7 +404,7 @@ function renderSettings() {
         </div>
       </div>
       <div class="row">
-        <div><div class="row-label">浮窗停留时长</div></div>
+        <div><div class="row-label">卡片停留时长</div></div>
         <div class="row-ctrl">
           <input type="range" min="2" max="20" step="1" value="${ch.hud.durationSeconds}" data-range="channels.hud.durationSeconds" data-unit="s">
           <span class="val" id="v-channels.hud.durationSeconds">${ch.hud.durationSeconds}s</span>
@@ -373,11 +412,11 @@ function renderSettings() {
       </div>
 
       <div class="row">
-        <div><div class="row-label">屏幕边缘闪烁</div><div class="row-desc">全显示器透明鼠标穿透光框（完成单闪，失败双闪）</div></div>
+        <div><div class="row-label">屏幕边缘柔光闪烁</div><div class="row-desc">渐变内晕光效，鼠标完全穿透，不遮挡操作</div></div>
         <div class="row-ctrl">${toggle("channels.flash.enabled", ch.flash.enabled)}</div>
       </div>
       <div class="row">
-        <div><div class="row-label">边缘光带粗细 / 强度</div></div>
+        <div><div class="row-label">柔光范围 / 强度</div></div>
         <div class="row-ctrl">
           <input type="range" min="4" max="24" step="1" value="${ch.flash.thicknessPx}" data-range="channels.flash.thicknessPx" data-unit="px">
           <span class="val" id="v-channels.flash.thicknessPx">${ch.flash.thicknessPx}px</span>
@@ -387,7 +426,7 @@ function renderSettings() {
       </div>
 
       <div class="row">
-        <div><div class="row-label">直接播放提示音</div><div class="row-desc">音频直出不被勿扰静音</div></div>
+        <div><div class="row-label">直接播放提示音</div><div class="row-desc">直出音频通道，不被系统勿扰静音</div></div>
         <div class="row-ctrl">
           <input type="range" min="10" max="100" step="5" value="${Math.round(ch.sound.volume * 100)}" data-range="channels.sound.volume" data-scale="0.01" data-unit="%">
           <span class="val" id="v-channels.sound.volume">${Math.round(ch.sound.volume * 100)}%</span>
@@ -402,7 +441,7 @@ function renderSettings() {
         </div>
       </div>
       <div class="row">
-        <div><div class="row-label">AI 请求 / 等待确认提示音</div></div>
+        <div><div class="row-label">等待确认 / 请求提示音</div></div>
         <div class="row-ctrl">
           <select class="select" data-sel="channels.sound.requestPreset">${soundOptions(ch.sound.requestPreset, false)}</select>
           <button class="btn btn-sm" data-preview="${esc(ch.sound.requestPreset)}">试听</button>
@@ -416,14 +455,14 @@ function renderSettings() {
         </div>
       </div>
       <div class="row">
-        <div><div class="row-label">语音播报（TTS，可选）</div><div class="row-desc">macOS say / Windows SAPI 播报应用名和标题</div></div>
+        <div><div class="row-label">语音播报（TTS，可选）</div><div class="row-desc">播报应用名和标题</div></div>
         <div class="row-ctrl">${toggle("channels.tts.enabled", ch.tts.enabled)}</div>
       </div>
     </div>
 
     <div class="card">
       <div class="card-title">本地 Webhook 接口</div>
-      <div class="card-sub">任何脚本、CLI 或 DeepSeek Harness 插件都可以 POST JSON 到此地址立即触发勿扰穿透提醒：</div>
+      <div class="card-sub">任意脚本或 DeepSeek Harness 插件可 POST JSON（status: done / request / error）：</div>
       <div class="code-box"><span>${esc(data.webhookUrl)}</span><button class="btn btn-sm" data-copy="${esc(data.webhookUrl)}">复制地址</button></div>
     </div>
   `;
@@ -434,13 +473,13 @@ function renderHistory() {
   return `
     <div class="card">
       <div class="row" style="padding-top:0">
-        <div class="card-title">最近提醒记录（${items.length}）</div>
+        <div class="card-title">最近提醒（${items.length}）</div>
         <button class="btn btn-sm" id="btn-clear">清空</button>
       </div>
-      ${items.length ? `<div class="hist-list" style="margin-top:10px">${items.map(h => `
+      ${items.length ? `<div class="hist-list">${items.map(h => `
         <div class="hist-item">
-          <div class="app-stripe" style="background:${esc(h.accent || "#10b981")}"></div>
-          <div>
+          <span class="hist-dot" style="background:${esc(h.accent || "#2ea07b")}"></span>
+          <div class="hist-body">
             <div class="hist-top">
               <div class="hist-title">${esc(h.title)}</div>
               <div class="hist-time">${esc(fmtTime(h.timestamp))}</div>
@@ -448,12 +487,12 @@ function renderHistory() {
             ${h.message ? `<div class="hist-msg">${esc(h.message)}</div>` : ""}
             <div class="hist-tags">
               <span class="badge">${esc(h.sourceName || h.source)}</span>
-              ${h.badge ? `<span class="badge">${esc(h.badge)}</span>` : ""}
+              ${h.badge ? `<span class="${badgeClassForStatus(h.status)}">${esc(h.badge)}</span>` : ""}
               ${h.meta ? `<span class="badge">${esc(h.meta)}</span>` : ""}
             </div>
           </div>
         </div>
-      `).join("")}</div>` : `<div class="empty">还没有提醒记录。点击「监听工具」顶部的测试按钮试试效果吧！</div>`}
+      `).join("")}</div>` : `<div class="empty">还没有提醒记录。点击「监听工具」顶部的测试按钮预览效果。</div>`}
     </div>
   `;
 }
@@ -468,14 +507,14 @@ function render() {
     <div class="header">
       <div class="brand">
         <div class="brand-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M13.73 21a2 2 0 0 1-3.46 0" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </div>
         <div>
           <div class="brand-title">AgentPing</div>
-          <div class="brand-sub">7 大 AI 工具任务完成提醒 · 穿透系统勿扰 · v${esc(data.version)}</div>
+          <div class="brand-sub">AI 任务与请求提醒 · v${esc(data.version)}</div>
         </div>
       </div>
       <div class="header-right">
@@ -483,7 +522,7 @@ function render() {
         <span class="pill-status ${data.muted ? "muted" : ""}"><span class="dot"></span>${esc(mutedText)}</span>
         <select class="select" id="mute-sel">
           <option value="">${data.muted ? "解除静音…" : "静音…"}</option>
-          ${data.muted ? `<option value="0">立即恢复提醒</option>` : ""}
+          ${data.muted ? `<option value="0">立即恢复</option>` : ""}
           <option value="30">静音 30 分钟</option>
           <option value="60">静音 1 小时</option>
           <option value="-1">长期静音</option>
@@ -492,7 +531,7 @@ function render() {
     </div>
 
     <div class="tabs">
-      <button class="tab ${tab === "apps" ? "active" : ""}" data-tab="apps">监听工具 (7)</button>
+      <button class="tab ${tab === "apps" ? "active" : ""}" data-tab="apps">监听工具</button>
       <button class="tab ${tab === "settings" ? "active" : ""}" data-tab="settings">提醒与自启动</button>
       <button class="tab ${tab === "history" ? "active" : ""}" data-tab="history">最近提醒</button>
     </div>
@@ -535,7 +574,7 @@ function bind() {
   });
   root.querySelectorAll("[data-flash-only]").forEach(el => el.onclick = async () => {
     await api("/api/test", { source: "antigravity", status: "test", channels: ["flash"] });
-    showToast("已触发边缘闪烁");
+    showToast("已触发边缘柔光");
   });
   root.querySelectorAll("[data-hook]").forEach(el => el.onclick = async () => {
     const r = await api("/api/hooks/install", { appId: el.dataset.hook });
