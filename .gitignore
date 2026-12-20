@@ -1,0 +1,26 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Build artifacts & local runtime data
+build/
+dist/
+*.app/
+*.icns
+*.bak
+config.json
+history.json
+state.json
+sounds/
+*.sqlite
+*.sqlite-*
+*.log
