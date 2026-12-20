@@ -14,12 +14,23 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from . import config, sounds, state
+from . import config, focus, sounds, state
 
 # Optional callback registered by the native desktop wrapper (macOS Swift bridge or Windows tray).
 # On macOS, Swift prints JSON events from stdout of this engine process directly!
 _EVENT_LISTENER: Optional[Callable[[Dict[str, Any]], None]] = None
 _EMIT_STDOUT_EVENTS = False
+_COOLDOWN_LOCK = threading.Lock()
+_LAST_SOUND_AT = 0.0
+_LAST_BURST_AT: Dict[str, float] = {}
+
+
+def reset_cooldowns() -> None:
+    """Clear in-memory cooldowns (used by tests)."""
+    global _LAST_SOUND_AT
+    with _COOLDOWN_LOCK:
+        _LAST_SOUND_AT = 0.0
+        _LAST_BURST_AT.clear()
 
 
 def enable_stdout_bridge(enabled: bool = True) -> None:
@@ -177,14 +188,21 @@ def notify_event(
     channels_override: Optional[List[str]] = None,
     sound_override: Optional[str] = None,
     record_history: bool = True,
+    target_app_override: str = "",
+    frontmost_override: Optional[str] = None,
 ) -> Dict[str, Any]:
+    global _LAST_SOUND_AT
     cfg = config.load_config()
     src_key = source if source in config.APPS_META else "custom"
-    app_meta = config.APPS_META.get(src_key, {"name": source or "Agent", "color": "#10b981", "macApp": ""})
+    app_meta = config.APPS_META.get(src_key, {"name": source or "Agent", "color": "#2EA07B", "macApp": ""})
     app_cfg = cfg["apps"].get(src_key, {"enabled": True, "soundPreset": ""})
+    target_app = (target_app_override or app_meta.get("macApp") or "").strip()
+
+    now_ts = time.time()
+    soft_sound_only = False
 
     if not force:
-        if config.is_muted(cfg):
+        if config.is_muted(cfg, now=now_ts):
             return {"sent": False, "reason": "muted"}
         if src_key in cfg["apps"] and not app_cfg.get("enabled", True):
             return {"sent": False, "reason": "app_disabled"}
@@ -193,9 +211,29 @@ def notify_event(
         if status == "request" and not cfg.get("notifyOnRequest", True):
             return {"sent": False, "reason": "requests_disabled"}
 
+        # Frontmost app smart suppression (don't flash in your face when you're already looking at it)
+        fb = str(cfg.get("focusBehavior") or "mute")
+        if fb != "off" and target_app and focus.is_app_focused(target_app, frontmost=frontmost_override):
+            if fb == "mute":
+                return {"sent": False, "reason": "app_focused"}
+            if fb == "soft_sound":
+                soft_sound_only = True
+
+        # Burst coalescing window for rapid repeated events from the same source + status
+        burst_win = float(cfg.get("burstWindowSeconds", 1.2) or 0.0)
+        if burst_win > 0:
+            bkey = f"{src_key}:{status}"
+            with _COOLDOWN_LOCK:
+                last_b = _LAST_BURST_AT.get(bkey, 0.0)
+                if (now_ts - last_b) < burst_win:
+                    return {"sent": False, "reason": "burst_coalesced"}
+                _LAST_BURST_AT[bkey] = now_ts
+
     ch_cfg = cfg["channels"]
     if channels_override is not None:
         channels = [c for c in channels_override if c in ("hud", "flash", "sound", "tts")]
+    elif soft_sound_only:
+        channels = ["sound"] if ch_cfg["sound"]["enabled"] else []
     else:
         channels = []
         if ch_cfg["hud"]["enabled"]:
@@ -206,6 +244,16 @@ def notify_event(
             channels.append("sound")
         if ch_cfg["tts"]["enabled"]:
             channels.append("tts")
+
+    # Global audio cooldown prevents stacked machine-gun chimes across concurrent tools
+    if not force and "sound" in channels:
+        s_cd = float(cfg.get("soundCooldownSeconds", 2.0) or 0.0)
+        if s_cd > 0:
+            with _COOLDOWN_LOCK:
+                if (now_ts - _LAST_SOUND_AT) < s_cd:
+                    channels = [c for c in channels if c != "sound"]
+                else:
+                    _LAST_SOUND_AT = now_ts
 
     if status == "error":
         accent = "#C2515A"
@@ -238,13 +286,14 @@ def notify_event(
 
     _, sound_path = sounds.resolve_sound(preset)
 
+    sound_vol = float(ch_cfg["sound"]["volume"]) * (0.45 if soft_sound_only else 1.0)
     payload: Dict[str, Any] = {
         "source": src_key,
         "sourceName": app_meta.get("name", source),
-        "macApp": app_meta.get("macApp", ""),
+        "macApp": target_app,
         "status": status,
         "title": title,
-        "message": (message or "")[:180],
+        "message": (message or "")[:240],
         "meta": full_meta,
         "badge": badge,
         "accent": accent,
@@ -263,9 +312,9 @@ def notify_event(
         "sound": {
             "preset": preset,
             "path": str(sound_path) if sound_path else "",
-            "volume": float(ch_cfg["sound"]["volume"]),
+            "volume": round(sound_vol, 3),
         },
-        "timestamp": time.time(),
+        "timestamp": now_ts,
     }
 
     if record_history:
@@ -273,6 +322,7 @@ def notify_event(
             {
                 "source": src_key,
                 "sourceName": payload["sourceName"],
+                "macApp": target_app,
                 "status": status,
                 "title": title,
                 "message": payload["message"],
@@ -303,7 +353,7 @@ def notify_event(
         if "sound" in channels:
             threading.Thread(
                 target=_play_sound_fallback,
-                args=(preset, float(ch_cfg["sound"]["volume"])),
+                args=(preset, sound_vol),
                 daemon=True,
             ).start()
         if "tts" in channels:

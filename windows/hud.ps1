@@ -23,10 +23,22 @@ public static class AgentPingHudWin32 {
   public const int WS_EX_NOACTIVATE = 0x08000000;
   [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
   [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
 }
 "@
 
-# Match Windows Light / Dark theme automatically
+function Focus-TargetApp([string]$name) {
+  if (-not $name) { return }
+  $proc = Get-Process | Where-Object {
+    ($_.MainWindowTitle -like "*$name*" -or $_.ProcessName -like "*$name*") -and $_.MainWindowHandle -ne 0
+  } | Select-Object -First 1
+  if ($proc) {
+    [void][AgentPingHudWin32]::ShowWindow($proc.MainWindowHandle, 9)
+    [void][AgentPingHudWin32]::SetForegroundWindow($proc.MainWindowHandle)
+  }
+}
+
 $isLight = $false
 try {
   $reg = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'AppsUseLightTheme' -ErrorAction Stop
@@ -37,6 +49,7 @@ $title = if ($p.title) { [string]$p.title } else { "任务已完成" }
 $message = if ($p.message) { [string]$p.message } else { "" }
 $meta = if ($p.meta) { [string]$p.meta } else { "" }
 $badge = if ($p.badge) { [string]$p.badge } else { "" }
+$targetApp = if ($p.macApp) { [string]$p.macApp } else { "" }
 $accent = if ($p.accent) { [string]$p.accent } else { "#2EA07B" }
 $position = if ($p.position) { [string]$p.position } else { "top-right" }
 $durationSec = [Math]::Max(2.0, [double]($p.durationSeconds))
@@ -68,21 +81,17 @@ try {
   $g.Dispose()
 } catch {}
 
-$width = 356
-$height = if ($message.Length -gt 40) { 108 } else { 90 }
+$width = 360
 $margin = 16
 $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 $waL = $wa.Left / $scaleX; $waT = $wa.Top / $scaleY
 $waR = $wa.Right / $scaleX; $waB = $wa.Bottom / $scaleY
 
-$left = if ($position -like "*left*") { $waL + $margin } else { $waR - $width - $margin }
-$top = if ($position -like "*bottom*") { $waB - $height - $margin } else { $waT + $margin }
-
 $win = New-Object System.Windows.Window
 $win.WindowStyle = 'None'; $win.AllowsTransparency = $true
 $win.Background = [System.Windows.Media.Brushes]::Transparent
 $win.Topmost = $true; $win.ShowInTaskbar = $false; $win.ShowActivated = $false
-$win.Width = $width; $win.Height = $height; $win.Left = $left; $win.Top = $top
+$win.Width = $width; $win.SizeToContent = 'Height'
 $win.Opacity = 0.0; $win.Cursor = [System.Windows.Input.Cursors]::Hand
 
 $root = New-Object System.Windows.Controls.Border
@@ -98,7 +107,7 @@ $prog.Height = 2; $prog.HorizontalAlignment = 'Left'; $prog.Width = $width; $pro
 [System.Windows.Controls.DockPanel]::SetDock($prog, 'Bottom'); [void]$dock.Children.Add($prog)
 
 $stack = New-Object System.Windows.Controls.StackPanel
-$stack.Margin = New-Object System.Windows.Thickness(16, 12, 16, 9)
+$stack.Margin = New-Object System.Windows.Thickness(16, 12, 16, 10)
 
 $hdr = New-Object System.Windows.Controls.DockPanel
 if ($badge) {
@@ -122,10 +131,12 @@ $tt.Foreground = $titleBrush; $tt.TextTrimming = 'CharacterEllipsis'
 [void]$titleRow.Children.Add($tt)
 [void]$hdr.Children.Add($titleRow); [void]$stack.Children.Add($hdr)
 
-$mt = New-Object System.Windows.Controls.TextBlock
-$mt.Text = $message; $mt.FontSize = 12; $mt.TextWrapping = 'Wrap'; $mt.Margin = New-Object System.Windows.Thickness(0, 6, 0, 0)
-$mt.Foreground = $msgBrush
-[void]$stack.Children.Add($mt)
+if ($message) {
+  $mt = New-Object System.Windows.Controls.TextBlock
+  $mt.Text = $message; $mt.FontSize = 12; $mt.TextWrapping = 'Wrap'; $mt.Margin = New-Object System.Windows.Thickness(0, 6, 0, 0)
+  $mt.Foreground = $msgBrush; $mt.MaxHeight = 92
+  [void]$stack.Children.Add($mt)
+}
 
 if ($meta) {
   $ml = New-Object System.Windows.Controls.TextBlock
@@ -142,17 +153,32 @@ $win.Add_SourceInitialized({
   [void][AgentPingHudWin32]::SetWindowLong($hwnd, [AgentPingHudWin32]::GWL_EXSTYLE, ($ex -bor [AgentPingHudWin32]::WS_EX_NOACTIVATE -bor [AgentPingHudWin32]::WS_EX_TOOLWINDOW))
 })
 
+$win.Add_Loaded({
+  $win.Left = if ($position -like "*left*") { $waL + $margin } else { $waR - $width - $margin }
+  $win.Top = if ($position -like "*bottom*") { $waB - $win.ActualHeight - $margin } else { $waT + $margin }
+})
+
 $script:elapsed = 0.0
-$win.Add_MouseLeftButtonDown({ $script:elapsed = [Math]::Max($script:elapsed, $durationSec - 0.24) })
+$script:hovered = $false
+$script:closing = $false
+
+$win.Add_MouseEnter({ $script:hovered = $true; $prog.Opacity = 0.3 })
+$win.Add_MouseLeave({ $script:hovered = $false; $prog.Opacity = 1.0 })
+$win.Add_MouseLeftButtonDown({
+  Focus-TargetApp $targetApp
+  $script:closing = $true
+  $script:elapsed = [Math]::Max($script:elapsed, $durationSec - 0.22)
+})
 
 $timer = New-Object System.Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromMilliseconds(35)
 $timer.Add_Tick({
+  if ($script:hovered -and -not $script:closing -and $script:elapsed -ge 0.16) { return }
   $script:elapsed += 0.035
   if ($script:elapsed -ge $durationSec) { $timer.Stop(); $win.Close(); return }
   $a = $targetOpacity
   if ($script:elapsed -lt 0.16) { $a = $targetOpacity * ($script:elapsed / 0.16) }
-  elseif ($script:elapsed -gt ($durationSec - 0.24)) { $a = $targetOpacity * [Math]::Max(0.0, ($durationSec - $script:elapsed) / 0.24) }
+  elseif ($script:elapsed -gt ($durationSec - 0.22)) { $a = $targetOpacity * [Math]::Max(0.0, ($durationSec - $script:elapsed) / 0.22) }
   $win.Opacity = $a
   $prog.Width = $width * [Math]::Max(0.0, 1.0 - $script:elapsed / $durationSec)
 })

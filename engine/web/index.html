@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgentPing · AI 任务提醒</title>
+<meta name="agentping-token" content="__AGENTPING_TOKEN__">
+<title>AgentPing · AI 任务与请求提醒</title>
 <style>
 :root {
   --bg: #f5f5f7;
@@ -114,12 +115,18 @@ button, select { font-family: inherit; font-size: 12px; }
 .btn-ghost-danger { color: var(--crit); }
 .btn-ghost-danger:hover { background: var(--crit-soft); border-color: transparent; }
 .btn-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.select {
+.select, .time-input {
   padding: 4px 8px; border-radius: var(--radius-sm);
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  max-width: 190px; outline: none;
+  max-width: 190px; outline: none; font-family: inherit; font-size: 12px;
 }
-.select:focus { border-color: var(--border-strong); }
+.select:focus, .time-input:focus { border-color: var(--border-strong); }
+.filter-pills { display: inline-flex; gap: 5px; flex-wrap: wrap; }
+.fpill {
+  padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 500;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.fpill.active { background: var(--text); color: var(--bg); border-color: transparent; }
 .tabs {
   display: flex; gap: 3px; padding: 3px;
   background: var(--surface-3);
@@ -227,8 +234,10 @@ input[type="range"] { width: 116px; accent-color: var(--ink-accent); cursor: poi
 <div class="app" id="root"><div class="empty">正在连接 AgentPing…</div></div>
 <script>
 const root = document.getElementById("root");
+const API_TOKEN = document.querySelector('meta[name="agentping-token"]')?.content || "";
 let data = null;
 let tab = "apps";
+let histFilter = "all";
 let toastTimer = null;
 
 function esc(s) {
@@ -261,9 +270,10 @@ function showToast(msg = "已保存") {
 }
 
 async function api(path, body) {
+  const headers = { "X-AgentPing-Token": API_TOKEN };
   const opts = body === undefined
-    ? { method: "GET" }
-    : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    ? { method: "GET", headers }
+    : { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const r = await fetch(path, opts);
   return r.json();
 }
@@ -361,16 +371,53 @@ function renderApps() {
 
 function renderSettings() {
   const ch = data.config.channels;
+  const qh = data.config.quietHours || { enabled: false, start: "23:00", end: "08:00" };
   return `
     <div class="card">
-      <div class="card-title">通用与开机自启动</div>
+      <div class="card-title">通用、自启动与智能静默</div>
       <div class="row">
         <div>
           <div class="row-label">开机自动启动 AgentPing</div>
-          <div class="row-desc">${data.platform === "Darwin" ? "macOS LaunchAgent 登录后后台静默运行" : "Windows 启动文件夹快捷方式静默运行"}</div>
+          <div class="row-desc">${data.platform === "Darwin" ? "macOS LaunchAgent 登录后后台静默运行（全局快捷键 ⌘⌥⇧M 切换静音）" : "Windows 启动文件夹快捷方式静默运行"}</div>
         </div>
         <div class="row-ctrl">
           <label class="switch"><input type="checkbox" id="toggle-autostart" ${data.autoStart ? "checked" : ""}><span class="track"></span></label>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <div class="row-label">目标应用在前台时</div>
+          <div class="row-desc">避免盯着对话回复时还反复弹窗闪烁</div>
+        </div>
+        <div class="row-ctrl">
+          <select class="select" data-sel="focusBehavior">
+            <option value="mute" ${data.config.focusBehavior === "mute" ? "selected" : ""}>自动静默</option>
+            <option value="soft_sound" ${data.config.focusBehavior === "soft_sound" ? "selected" : ""}>仅保留轻声提示</option>
+            <option value="off" ${data.config.focusBehavior === "off" ? "selected" : ""}>始终正常提醒</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <div class="row-label">定时静音时段</div>
+          <div class="row-desc">支持跨午夜（例如 23:00 至 08:00），期间暂停自动提醒</div>
+        </div>
+        <div class="row-ctrl">
+          <input type="time" class="time-input" data-time="quietHours.start" value="${esc(qh.start)}">
+          <span style="color:var(--dim)">—</span>
+          <input type="time" class="time-input" data-time="quietHours.end" value="${esc(qh.end)}">
+          ${toggle("quietHours.enabled", qh.enabled)}
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <div class="row-label">提示音防连发冷却</div>
+          <div class="row-desc">多任务同时完成时合并提示音节奏，避免连续炸耳</div>
+        </div>
+        <div class="row-ctrl">
+          <select class="select" data-sel-num="soundCooldownSeconds">
+            ${[0, 2, 5, 10].map(v => `<option value="${v}" ${Number(data.config.soundCooldownSeconds) === v ? "selected" : ""}>${v === 0 ? "不冷却" : `${v} 秒`}</option>`).join("")}
+          </select>
         </div>
       </div>
       <div class="row">
@@ -469,11 +516,21 @@ function renderSettings() {
 }
 
 function renderHistory() {
-  const items = data.history || [];
+  const all = data.history || [];
+  const items = all.filter(h => {
+    if (histFilter === "all") return true;
+    if (histFilter === "done") return h.status === "done" || h.status === "test" || h.status === "pending";
+    return h.status === histFilter;
+  });
   return `
     <div class="card">
       <div class="row" style="padding-top:0">
-        <div class="card-title">最近提醒（${items.length}）</div>
+        <div class="filter-pills">
+          <button class="fpill ${histFilter === "all" ? "active" : ""}" data-hfilter="all">全部 (${all.length})</button>
+          <button class="fpill ${histFilter === "done" ? "active" : ""}" data-hfilter="done">已完成</button>
+          <button class="fpill ${histFilter === "request" ? "active" : ""}" data-hfilter="request">等待确认</button>
+          <button class="fpill ${histFilter === "error" ? "active" : ""}" data-hfilter="error">失败</button>
+        </div>
         <button class="btn btn-sm" id="btn-clear">清空</button>
       </div>
       ${items.length ? `<div class="hist-list">${items.map(h => `
@@ -489,10 +546,11 @@ function renderHistory() {
               <span class="badge">${esc(h.sourceName || h.source)}</span>
               ${h.badge ? `<span class="${badgeClassForStatus(h.status)}">${esc(h.badge)}</span>` : ""}
               ${h.meta ? `<span class="badge">${esc(h.meta)}</span>` : ""}
+              ${h.macApp ? `<button class="btn btn-sm" style="padding:1px 7px;font-size:10.5px" data-open-app="${esc(h.macApp)}">打开应用</button>` : ""}
             </div>
           </div>
         </div>
-      `).join("")}</div>` : `<div class="empty">还没有提醒记录。点击「监听工具」顶部的测试按钮预览效果。</div>`}
+      `).join("")}</div>` : `<div class="empty">暂无匹配记录。点击「监听工具」顶部的测试按钮预览效果。</div>`}
     </div>
   `;
 }
@@ -500,7 +558,9 @@ function renderHistory() {
 function render() {
   if (!data) return;
   const mutedText = data.muted
-    ? (data.mutedUntil < 0 ? "长期静音" : `静音 ${Math.max(1, Math.ceil((data.mutedUntil - Date.now()/1000)/60))}m`)
+    ? (data.quietHoursActive && data.mutedUntil === 0
+        ? "定时静音中"
+        : (data.mutedUntil < 0 ? "长期静音" : `静音 ${Math.max(1, Math.ceil((data.mutedUntil - Date.now()/1000)/60))}m`))
     : "正在监听";
 
   root.innerHTML = `
@@ -552,6 +612,10 @@ function bind() {
   };
   root.querySelectorAll("[data-toggle]").forEach(el => el.onchange = (e) => patchConfig(buildPatch(e.target.dataset.toggle, e.target.checked)));
   root.querySelectorAll("[data-sel]").forEach(el => el.onchange = (e) => patchConfig(buildPatch(e.target.dataset.sel, e.target.value)));
+  root.querySelectorAll("[data-sel-num]").forEach(el => el.onchange = (e) => patchConfig(buildPatch(e.target.dataset.selNum, Number(e.target.value))));
+  root.querySelectorAll("[data-time]").forEach(el => el.onchange = (e) => patchConfig(buildPatch(e.target.dataset.time, e.target.value)));
+  root.querySelectorAll("[data-hfilter]").forEach(el => el.onclick = () => { histFilter = el.dataset.hfilter; render(); });
+  root.querySelectorAll("[data-open-app]").forEach(el => el.onclick = () => api("/api/open-app", { app: el.dataset.openApp }));
   root.querySelectorAll("[data-app-sound]").forEach(el => el.onchange = (e) => patchConfig({ apps: { [e.target.dataset.appSound]: { soundPreset: e.target.value } } }));
   root.querySelectorAll("[data-range]").forEach(el => {
     el.oninput = (e) => {

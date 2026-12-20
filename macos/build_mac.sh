@@ -62,7 +62,8 @@ swiftc -O \
   -o "$BUILD_TMP/AgentPing.app/Contents/MacOS/AgentPing" \
   -framework Cocoa \
   -framework WebKit \
-  -framework AVFoundation
+  -framework AVFoundation \
+  -framework Carbon
 
 echo "[3/5] Bundling Info.plist, icon, and Python engine..."
 cp "$ROOT/macos/Info.plist" "$BUILD_TMP/AgentPing.app/Contents/Info.plist"

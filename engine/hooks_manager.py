@@ -26,13 +26,17 @@ def _make_webhook_command(source: str, port: int, event_kind: str) -> str:
             f'powershell -NoProfile -WindowStyle Hidden -Command "'
             f"$ErrorActionPreference='SilentlyContinue'; "
             f"$b=[Console]::In.ReadToEnd(); if(-not $b){{$b='{{}}'}}; "
-            f"try {{ Invoke-RestMethod -Method Post -Uri '{url}' "
+            f"$t=if($env:WT_SESSION){{'WindowsTerminal'}}else{{''}}; "
+            f"try {{ Invoke-RestMethod -Method Post -Uri '{url}&terminal='+$t "
             f"-ContentType 'application/json; charset=utf-8' -Body $b -TimeoutSec 2 | Out-Null }} catch {{}}; "
             f"Write-Output '{{}}'\""
         )
     return (
+        f"TERM_APP=\"\"; case \"${{TERM_PROGRAM:-}}\" in "
+        f"iTerm*) TERM_APP=iTerm;; Apple_Terminal) TERM_APP=Terminal;; Warp*) TERM_APP=Warp;; "
+        f"ghostty*) TERM_APP=Ghostty;; WezTerm*) TERM_APP=WezTerm;; vscode*) TERM_APP='Visual%20Studio%20Code';; esac; "
         f"curl -sf -m 2 -X POST -H 'Content-Type: application/json' --data-binary @- "
-        f"'{url}' >/dev/null 2>&1 || true; echo '{{}}'"
+        f"'{url}&terminal='\"$TERM_APP\" >/dev/null 2>&1 || true; echo '{{}}'"
     )
 
 
